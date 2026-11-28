@@ -11,6 +11,7 @@ export function stageShot(name, game) {
   delete game.shotDustX;
   delete game.shotCover;
   delete game.shotFarmerMeterDistance;
+  delete game.shotTurkeyAngle;
 
   switch (name) {
     case 'farm':
@@ -31,13 +32,17 @@ export function stageShot(name, game) {
     }
     case 'kitchen': {
       const ovenShift = 30;
-      stageRun(game, 2, 3570, 1961, [['oven', 330 + ovenShift], ['knife', 640]], 334);
+      stageRun(game, 2, 3570, 1961, [
+        ['oven', 330 + ovenShift], ['corn', 518, 47], ['corn', 553, 62], ['knife', 640],
+      ], 334);
       const oven = game.world.items.find((item) => item.staged && item.kind === 'oven');
       game.turkey.x = oven.x + oven.w / 2 - ovenShift;
       game.turkey.y = oven.h + 28;
       game.turkey.vy = 280;
+      game.shotTurkeyAngle = -0.14;
       game.farmer.x = game.turkey.x - 138;
       game.farmer.state = 'lunge';
+      game.farmer.runPhase = 0.22;
       game.farmer.lungeRemaining = 0.22;
       game.closeCallUntil = game.time + 1;
       game.distance = Math.floor(game.turkey.x / CONFIG.game.PIXELS_PER_METRE);

@@ -375,6 +375,10 @@ export class Renderer {
     const dashing = this.trackRunner(state);
     const impact = this.beginImpact();
     this.background(state.currentStage.id, state.cameraX);
+    if (state.currentStage.id === 'kitchen') {
+      const haze = this.gradient(112, this.ground, '#f7e3c34d', '#f1c9a369');
+      this.rect(0, 0, this.w, this.ground, haze);
+    }
     const cover = state.frozen ? state.shotCover : undefined;
     for (const item of itemsInRange(state.world, state.cameraX - 25, state.cameraX + this.w + 25)) {
       if (item !== cover && !item.collected) this.drawItem(item, item.x - state.cameraX);
@@ -391,7 +395,8 @@ export class Renderer {
       c.restore();
       this.drawItem(cover, cover.x - state.cameraX);
     } else {
-      this.drawTurkey(state.turkey, turkeyX, state.farmer.state === 'lunge');
+      this.drawTurkey(state.turkey, turkeyX, state.farmer.state === 'lunge',
+        state.frozen ? state.shotTurkeyAngle : undefined);
     }
     this.drawFarmer(state.farmer, state.farmer.x - state.cameraX);
     if (!state.frozen || state.currentStage.id === 'farm') this.leaves(state.cameraX);
@@ -658,14 +663,14 @@ export class Renderer {
         this.line([[bx + 30, y + 29], [bx + 26, g - 7]], '#663b31', 3);
         this.poly([[x, top], [bx + 4, top], [bx + 4, g - blade.bottom],
           [x + 21, g - blade.bottom], [x + 6, g - blade.bottom - 7]],
-          this.gradient(top, g - blade.bottom, '#888fa1', '#fff3df'), '#554e58');
-        this.line([[x + 7, top + 4], [bx - 3, top + 4]], '#faf3e6', 2);
+          this.gradient(top, g - blade.bottom, '#687083', '#d9dfe4'), '#302834', 3.5);
+        this.line([[x + 9, top + 4], [bx - 4, top + 4]], '#dbe4ec', 1.5);
         const edgeY = g - blade.bottom;
-        this.line([[x + 22, edgeY - 1], [bx - 4, edgeY - 1]], '#fff9de', 2.4);
+        this.line([[x + 22, edgeY - 3], [bx - 4, edgeY - 3]], '#dfe7ed', 1.7);
         const glintX = x + 42;
-        this.poly([[glintX - 8, edgeY - 4], [glintX - 1, edgeY - 5], [glintX + 1, edgeY - 12],
-          [glintX + 3, edgeY - 5], [glintX + 10, edgeY - 4], [glintX + 3, edgeY - 2],
-          [glintX + 1, edgeY + 4], [glintX - 1, edgeY - 2]], '#fff9e7');
+        this.poly([[glintX - 14, edgeY - 7], [glintX - 2, edgeY - 9], [glintX + 1, edgeY - 17],
+          [glintX + 4, edgeY - 9], [glintX + 16, edgeY - 7], [glintX + 4, edgeY - 5],
+          [glintX + 1, edgeY + 1], [glintX - 2, edgeY - 5]], '#ffffff');
         this.round(bx - 3, top - 3, block.w + 3, 15, 4, '#302a35', INK);
         this.oval(bx + 10, top + 4, 2, 2, '#d3bb9d');
         this.oval(bx + 30, top + 4, 2, 2, '#d3bb9d');
@@ -731,10 +736,10 @@ export class Renderer {
     this.line(spiral, '#b77a38', 2.5);
   }
 
-  drawTurkey(turkey, x, alarmed) {
+  drawTurkey(turkey, x, alarmed, angle = 0) {
     const lift = turkey.y ?? 0;
     this.shadow(x, this.ground + 4, Math.max(9, 33 - lift * 0.11) * CHARACTER_SCALE, 8, true);
-    this.turkeyPose(x, this.ground - lift, { ...turkey, airborne: lift > 0, alarmed }, CHARACTER_SCALE);
+    this.turkeyPose(x, this.ground - lift, { ...turkey, airborne: lift > 0, alarmed }, CHARACTER_SCALE, angle);
   }
 
   sweatDrop(x, y, scale = 1) {
@@ -781,7 +786,7 @@ export class Renderer {
 
     for (const side of [-1, 1]) {
       const stride = Math.sin(phase) * side;
-      const lift = turkey.airborne ? 11 + side * 4 : Math.max(0, Math.cos(phase) * side) * 7;
+      const lift = turkey.airborne ? 11 + side * 4 : turkey.celebrate ? 0 : Math.max(0, Math.cos(phase) * side) * 7;
       const foot = turkey.airborne ? side * 6 : side * 7 + stride * (duck ? 8 : 14);
       const leg = [[side * 6, bodyY + 9], [foot * 0.46 - 5, -8 - lift * 0.64],
         [foot, -2 - lift], [foot + 8, -2 - lift]];
@@ -791,6 +796,10 @@ export class Renderer {
     }
 
     this.turkeyTail(bodyY, duck, ink);
+    if (turkey.celebrate) {
+      this.oval(8, bodyY - 17, 8, 17, '#ca8b5b', -0.49, ink);
+      this.line([[14, bodyY - 28], [9, bodyY - 17], [6, bodyY - 12]], '#a97150', 1.5);
+    }
 
     const bodyWidth = duck ? 29 : 25;
     const bodyHeight = duck ? 12 : 18;
@@ -807,11 +816,18 @@ export class Renderer {
       ? Math.sin(this.time * 23 + phase) * 0.73 - (turkey.vy > 0 ? 0.1 : 0.35)
       : -0.22 + Math.cos(phase) * 0.09;
     c.save();
-    c.translate(-8, bodyY - 1);
+    c.translate(-8, bodyY - (turkey.celebrate ? 8 : 1));
     c.rotate(wingAngle);
-    this.oval(-5, 2, 15, 8, '#dbab76', -0.08, '#956044');
-    this.oval(-7, 0, 10, 4, '#f4d5a6', -0.08);
-    this.line([[-16, 4], [-9, 6], [-3, 4]], '#a9704e', 1.4);
+    if (turkey.celebrate) {
+      this.oval(-11, 0, 20, 9, '#dbab76', -0.08, ink);
+      this.oval(-14, -2, 12, 5, '#f4d5a6', -0.08);
+      this.line([[-27, 2], [-17, 5], [-7, 4]], '#a9704e', 1.5);
+      this.line([[-20, -2], [-15, 3]], '#a9704e', 1.4);
+    } else {
+      this.oval(-5, 2, 15, 8, '#dbab76', -0.08, '#956044');
+      this.oval(-7, 0, 10, 4, '#f4d5a6', -0.08);
+      this.line([[-16, 4], [-9, 6], [-3, 4]], '#a9704e', 1.4);
+    }
     c.restore();
 
     const headX = duck ? 31 : 22;
@@ -1211,9 +1227,9 @@ export class Renderer {
     c.translate(686, gripY);
     c.scale(1.15 + recoil * 0.11, 0.8 - recoil * 0.25);
     c.translate(-686, -gripY);
-    this.turkeyPose(686, this.ground - 328, { airborne: true, despair: true }, 1.94 * CHARACTER_SCALE, Math.PI);
+    this.turkeyPose(690, this.ground - 323, { airborne: true, despair: true }, 1.94 * CHARACTER_SCALE, Math.PI - 0.23);
     c.restore();
-    this.speechBubble('GOTCHA!', 487, 279, 112);
+    this.speechBubble('GOTCHA!', 481, 274, 112);
     this.leafFrame();
     this.endPrompt(state);
     this.endImpact(impact);
